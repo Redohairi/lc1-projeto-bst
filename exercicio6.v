@@ -1,28 +1,25 @@
-From Stdlib Require Import Arith.Arith.
-From Stdlib Require Import Bool.Bool.
-From Stdlib Require Import micromega.Lia.
-From Stdlib Require Import Strings.String.
-Notation "x >? y" := (y <? x) (at level 70, no associativity).
+(* Logica Computacional 1 - UnB - 2026/2
+   Projeto BST - Joao Pedro - Questao 6 (ForallT_remove_min). *)
+
+From Stdlib Require Import Arith.PeanoNat.
 
 Definition key := nat.
 
 Inductive tree (V : Type) : Type :=
 | E
 | T (l : tree V) (k : key) (v : V) (r : tree V).
-
 Arguments E {V}.
-Arguments T {V}.
+Arguments T {V} _ _ _ _.
 
-Definition empty_tree {V : Type} : tree V := E.
-
-Fixpoint ForallT {V : Type} (P : key -> V -> Prop) (t : tree V) : Prop :=
+Fixpoint ForallT {V : Type} (P : key -> V -> Prop)
+    (t : tree V) : Prop :=
   match t with
   | E => True
   | T l k v r => P k v /\ ForallT P l /\ ForallT P r
   end.
 
-Fixpoint remove_min {V : Type} (l : tree V) (k : key) (v : V) (r : tree V)
-  : key * V * tree V :=
+Fixpoint remove_min {V : Type} (l : tree V) (k : key)
+    (v : V) (r : tree V) : key * V * tree V :=
   match l with
   | E => (k, v, r)
   | T ll lk lv lr =>
@@ -31,34 +28,37 @@ Fixpoint remove_min {V : Type} (l : tree V) (k : key) (v : V) (r : tree V)
   end.
 
 (* ================================================================= *)
-(* 2.5.1 Questão 6                                                   *)
+(* 2.5.1 Questao 6                                                   *)
 (* ================================================================= *)
 
-Lemma ForallT_remove_min :
-  forall (V : Type) (P : key -> V -> Prop) (l r t' : tree V) (k m : key) (v w : V),
+Lemma ForallT_remove_min : forall (V : Type)
+    (P : key -> V -> Prop) (l r t' : tree V)
+    (k m : key) (v w : V),
     ForallT P (T l k v r) ->
     remove_min l k v r = (m, w, t') ->
     P m w /\ ForallT P t'.
 Proof.
-  (* Indução sobre l, o argumento em que remove_min é recursiva.
-     r, t', k, m, v, w ficam generalizados, pois mudam na chamada recursiva. *)
   intros V P l.
-  induction l as [| ll IHll lk lv lr IHlr]; intros r t' k m v w HP Hrm.
-  - (* l = E: remove_min E k v r = (k, v, r), logo m = k, w = v e t' = r *)
-    simpl in Hrm. inversion Hrm; subst.
-    simpl in HP. destruct HP as [Hkv [_ HPr]].
-    split; [exact Hkv | exact HPr].
-  - (* l = T ll lk lv lr *)
-    simpl in Hrm.
-    destruct (remove_min ll lk lv lr) as [[m0 w0] l'] eqn:Hrm0.
-    (* agora m = m0, w = w0 e t' = T l' k v r *)
+  induction l as [| ll IHll lk lv lr IHlr];
+    intros r t' k m v w Hall Hrm.
+  - cbn [remove_min] in Hrm.
     inversion Hrm; subst.
-    simpl in HP. destruct HP as [Hkv [HPl HPr]].
-    (* Hipótese de indução sobre a subárvore esquerda T ll lk lv lr: *)
-    destruct (IHll lr l' lk m lv w HPl Hrm0) as [Hmw HPl'].
+    cbn [ForallT] in Hall.
+    destruct Hall as [Hkv [_ Hr]].
+    split; assumption.
+  - cbn [ForallT] in Hall.
+    destruct Hall as [Hkv [Hl Hr]].
+    cbn [remove_min] in Hrm.
+    destruct (remove_min ll lk lv lr)
+      as [[m0 w0] l'] eqn:Hrec.
+    pose proof
+      (IHll lr l' lk m0 lv w0 Hl Hrec) as Haux.
+    inversion Hrm; subst.
+    destruct Haux as [Hm Hl'].
     split.
-    + (* o par removido veio de l, que satisfaz P *)
-      exact Hmw.
-    + (* T l' k v r: raiz e r inalterados, l' pela hipótese de indução *)
-      simpl. split; [exact Hkv | split; [exact HPl' | exact HPr]].
+    + exact Hm.
+    + cbn [ForallT].
+      split.
+      * exact Hkv.
+      * split; assumption.
 Qed.
